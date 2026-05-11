@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Patient Portal</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f7f6; padding: 30px; }
+        .card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); max-width: 600px; margin: 0 auto 20px; }
+        button { background: #3498db; color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; }
+        .req-box { background: #fff3cd; padding: 10px; border-left: 4px solid #f1c40f; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    </style>
+</head>
+<body>
+    
+
+    <div class="card">
+        <h2>🛡️ 1. Upload Medical Record</h2>
+        <form id="uploadForm">
+            <input type="file" id="fileInput" required style="margin-bottom: 10px;">
+            <button type="submit">Encrypt & Log to Blockchain</button>
+        </form>
+        <p id="uploadStatus" style="color: green; display: none;">✅ Secured successfully!</p>
+    </div>
+
+    <div class="card">
+        <h2>📬 2. Access Requests (Inbox)</h2>
+        <button onclick="fetchRequests()" style="margin-bottom: 15px; background: #95a5a6;">Refresh Inbox</button>
+        <div id="requestsList"><i>No pending requests.</i></div>
+    </div>
+
+    <script>
+        document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData();
+            formData.append('medicalDocument', document.getElementById('fileInput').files[0]);
+            
+            const res = await fetch('/api/upload', { method: 'POST', body: formData });
+            const data = await res.json();
+            if(data.success) {
+                document.getElementById('uploadStatus').style.display = 'block';
+                fetchRequests();
+            }
+        });
+
+        async function fetchRequests() {
+            const res = await fetch('/api/pending_requests');
+            const data = await res.json();
+            const list = document.getElementById('requestsList');
+            list.innerHTML = "";
+            if(data.requests.length === 0) list.innerHTML = "<i>No pending requests.</i>";
+            
+            data.requests.forEach(req => {
+                list.innerHTML += `
+                    <div class="req-box">
+                        <span>Doctor requested: <b>${req.recordId.slice(0,8)}...</b></span>
+                        <button style="background: #27ae60;" onclick="approveReq('${req.reqId}')">Approve</button>
+                    </div>`;
+            });
+        }
+
+        async function approveReq(reqId) {
+            await fetch('/api/approve', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reqId })
+            });
+            alert("✅ Access Granted! Key securely shared.");
+            fetchRequests();
+        }
+
+        // Load inbox on start
+        fetchRequests();
+    </script>
+</body>
+</html>

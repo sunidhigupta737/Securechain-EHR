@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Doctor Access Node</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #eaf2f8; padding: 30px; display: flex; flex-direction: column; align-items: center;}
+        
+        /* Unified Card Style */
+        .card { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); max-width: 600px; width: 100%; margin-bottom: 20px; border-top: 4px solid #2980b9;}
+        
+        h2 { color: #2c3e50; text-align: center; margin-top: 0;}
+        button { background: #2980b9; color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; width: 100%; font-size: 16px; margin-top: 10px;}
+        button:hover { background: #1f618d; }
+        input { width: 95%; padding: 10px; margin-bottom: 15px; border: 1px solid #ccc; border-radius: 4px; }
+        
+        .item { background: #ecf0f1; padding: 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; border-radius: 4px;}
+        .approved { border-left: 4px solid #27ae60; background: #e8f8f5; }
+        
+        /* Hide dashboard initially */
+        #dashboardContainer { display: none; width: 100%; max-width: 600px; }
+        #loginError { color: #e74c3c; font-size: 14px; display: none; text-align: center; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="card" id="loginContainer" style="max-width: 400px; margin-top: 50px;">
+        <h2>🏥 Hospital Staff Login</h2>
+        <p style="text-align: center; color: #7f8c8d; font-size: 14px; margin-bottom: 20px;">Authorized Providers Only</p>
+        
+        <div id="loginError">Invalid Provider ID or Password.</div>
+
+        <label><b>Provider ID:</b></label>
+        <input type="text" id="docId" placeholder="e.g. doc@hospital.in">
+        
+        <label><b>Password:</b></label>
+        <input type="password" id="docPass" placeholder="••••••••">
+        
+        <button onclick="handleLogin()">Secure Login</button>
+    </div>
+
+    <div id="dashboardContainer">
+        <div class="card">
+            <h2>🏥 Hospital Directory</h2>
+            <button onclick="fetchDirectory()" style="margin-bottom: 15px; background: #7f8c8d;">Search Blockchain Records</button>
+            <div id="dirList"><i>No records found.</i></div>
+        </div>
+
+        <div class="card">
+            <h2>✅ My Approved Patients</h2>
+            <button onclick="fetchApproved()" style="margin-bottom: 15px; background: #27ae60;">Refresh Approvals</button>
+            <div id="approvedList"><i>No approved records.</i></div>
+        </div>
+    </div>
+
+    <script>
+        // --- MOCK AUTHENTICATION LOGIC ---
+        function handleLogin() {
+            const docId = document.getElementById('docId').value.trim();
+            const docPass = document.getElementById('docPass').value.trim();
+
+            // Hardcoded credentials for the PoC
+            if (docId === "doc@hospital.in" && docPass === "admin123") {
+                // Success: Hide login, show dashboard
+                document.getElementById('loginContainer').style.display = 'none';
+                document.getElementById('dashboardContainer').style.display = 'block';
+                
+                // Fetch data now that doctor is logged in
+                fetchDirectory();
+                fetchApproved();
+            } else {
+                document.getElementById('loginError').style.display = 'block';
+            }
+        }
+
+        // --- DASHBOARD LOGIC ---
+        async function fetchDirectory() {
+            const res = await fetch('/api/directory');
+            const data = await res.json();
+            const list = document.getElementById('dirList');
+            list.innerHTML = "";
+            data.directory.forEach(r => {
+                list.innerHTML += `
+                    <div class="item">
+                        <span>File: <b>${r.fileName}</b><br><small style="color: #7f8c8d;">Patient: John Doe</small></span>
+                        <button style="width: auto;" onclick="requestAccess('${r.recordId}')">Request Access</button>
+                    </div>`;
+            });
+        }
+
+        async function requestAccess(recordId) {
+            await fetch('/api/request', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recordId })
+            });
+            alert("Request sent to patient's secure inbox!");
+        }
+
+        async function fetchApproved() {
+            const res = await fetch('/api/approved_records');
+            const data = await res.json();
+            const list = document.getElementById('approvedList');
+            list.innerHTML = "";
+            
+            if(data.approved.length === 0) {
+                list.innerHTML = "<i>No approved records.</i>";
+                return;
+            }
+
+            data.approved.forEach(req => {
+                list.innerHTML += `
+                    <div class="item approved">
+                        <span>Status: <b>Access Granted</b><br><small style="color: #27ae60;">Record: ${req.recordId.slice(0,8)}...</small></span>
+                        <button style="width: auto; background: #27ae60;" onclick="decryptRecord('${req.recordId}', '${req.aesKey}')">Auto-Decrypt</button>
+                    </div>`;
+            });
+        }
+
+        async function decryptRecord(recordId, aesKey) {
+            const res = await fetch('/api/auto_decrypt', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recordId, aesKey })
+            });
+            const data = await res.json();
+            if(data.success) {
+                window.open(data.downloadUrl, '_blank');
+            } else { alert("Decryption failed!"); }
+        }
+    </script>
+</body>
+</html>
